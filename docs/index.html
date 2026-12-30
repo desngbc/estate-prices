@@ -22,6 +22,11 @@ h2{font-size:24px;line-height:1.15;margin:0;display:flex;justify-content:space-b
 .st{color:var(--dim);margin:0 0 6px}
 .t{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:8px 0}.t b{font-size:20px;color:var(--accent)}.t span{font-size:14px;color:var(--dim)}.t>:nth-child(even){text-align:right}
 .map{display:inline-flex;align-items:center;min-height:44px;color:var(--accent);font-weight:600}
+.sale{border:2px solid var(--red);border-radius:8px;padding:10px 12px;margin:8px 0}.sale b{font-size:20px}.sale p{margin:2px 0;overflow-wrap:anywhere}.sale a{color:var(--accent)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.acts .map{margin-right:auto}
+dialog{border:0;border-radius:12px;padding:20px;width:min(92vw,420px);background:var(--bg);color:var(--ink)}dialog::backdrop{background:#0009}
+dialog label{display:block;margin-top:12px;font-size:14px;color:var(--dim)}dialog input{display:block;width:100%;font-size:16px;margin-top:3px}dialog .acts{margin-top:16px}
+#err{color:var(--accent);margin:8px 0 0}.go{background:#b81f15;color:#fff;border:0;font-weight:700}
 summary{min-height:44px;padding:10px 0;font-weight:600;cursor:pointer}
 footer a{color:inherit}footer{padding:8px 16px 32px;font-size:14px;color:var(--dim)}
 </style></head><body>
@@ -30,8 +35,14 @@ footer a{color:inherit}footer{padding:8px 16px 32px;font-size:14px;color:var(--d
 <label class="w">Or look up a condo, estate or road<input id="q" type="search" placeholder="e.g. Vista Kiara or Jalan Maarof" autocomplete="off"></label>
 <label>Within<select id="rad"><option value="200">200 m</option><option value="400" selected>400 m</option><option value="800">800 m</option><option value="1500">1.5 km</option></select></label>
 <label>Homes<select id="type"><option value="">Condos and landed</option><option value="c">Condos only</option><option value="l">Landed only</option></select></label>
+<label class="w">Show<select id="show"><option value="">All places with past sales</option><option value="s">For sale only (places you marked)</option></select></label>
 </div><div id="hits"></div><div id="list"></div></main>
-<footer><p id="cover"></p><p>These are recorded sale prices, not asking prices. The newest months are incomplete, because sales appear only after they are registered. Some developments could not be placed on the map with confidence and are left out, so a missing name does not mean nothing sold. Positions are approximate.</p><p>Kuala Lumpur sales: Open Sales Data, National Property Information Centre (NAPIC), JPPH, Ministry of Finance Malaysia. Singapore sales, where shown: Urban Redevelopment Authority. Map positions: <a href="https://overturemaps.org">Overture Maps Foundation</a>, © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL), and <a href="https://github.com/likrentai/klpriceskyline">klpriceskyline</a>. Not affiliated with or endorsed by any of them.</p></footer>
+<dialog id="dlg" aria-labelledby="dt"><form id="form"><h2 id="dt"></h2>
+<label>Asking price<input id="fp" inputmode="text" placeholder="e.g. 850000, 850k or 1.2m" autocomplete="off"></label>
+<label>Agent's name or number<input id="fa" autocomplete="off" maxlength="80"></label>
+<label>Note<input id="fn" placeholder="e.g. corner unit, level 12" autocomplete="off" maxlength="200"></label>
+<p id="err" role="alert"></p><div class="acts"><button class="go">Save</button><button type="button" id="no">Cancel</button></div></form></dialog>
+<footer><p id="saved"></p><div class="acts"><button id="bak">Save a backup of my marks</button><button id="res">Restore a backup</button><input id="file" type="file" accept=".json,application/json" hidden></div><p id="cover"></p><p>For sale marks are your own notes. They are kept only in this browser on this phone, and clearing browser data removes them.</p><p>These are recorded sale prices, not asking prices. The newest months are incomplete, because sales appear only after they are registered. Some developments could not be placed on the map with confidence and are left out, so a missing name does not mean nothing sold. Positions are approximate.</p><p>Kuala Lumpur sales: Open Sales Data, National Property Information Centre (NAPIC), JPPH, Ministry of Finance Malaysia. Singapore sales, where shown: Urban Redevelopment Authority. Map positions: <a href="https://overturemaps.org">Overture Maps Foundation</a>, © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL), and <a href="https://github.com/likrentai/klpriceskyline">klpriceskyline</a>. Not affiliated with or endorsed by any of them.</p></footer>
 <script>{
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt()};`);
 const cap=s=>s.toLowerCase().replace(/(^|[\s(@.\/-])\w/g,c=>c.toUpperCase()).replace(/\b(Kl|Klcc|Ttdi|Oug|Ii|Iii|Iv)\b/g,c=>c.toUpperCase());
@@ -50,7 +61,35 @@ const row=(t,cur)=>{const l=landed(t),size=l?[t[3]&&sqft(t[3])+' sq ft land',t[4
  return `<div class="t"><b>${cur}${t[5].toLocaleString()}</b><span>${mon(t[0])}</span><span>${esc([t[1].replace(/^\d.*Storey /,m=>m.replace(' - ','–')),t[2]&&(t[2].includes('-')?'floors ':'level ')+t[2],size,t[6].split(' ').slice(0,2).join(' ')].filter(Boolean).join(', '))}</span><span>${t[3]?cur+Math.round(t[5]/(t[3]*10.7639)).toLocaleString()+' psf'+(l?' land':''):''}</span></div>`};
 const FULL={TMN:'Taman',JLN:'Jalan',BKT:'Bukit',KG:'Kampung',LRG:'Lorong',SG:'Sungai',PSRN:'Persiaran',BDR:'Bandar'};
 const gmap=(b,city)=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent([b[2],b[3],city].filter(Boolean).map(x=>x.replace(/\b(TMN|JLN|BKT|KG|LRG|SG|PSRN|BDR)\b\.?/g,(m,w)=>FULL[w])).join(', '));
+// Marks: kept in this browser only, under a key made from the names, since place numbers change when the data is rebuilt.
+const STORE='estate-prices-marks';let marks=[];
+const good=m=>m&&['id','key','region','title'].every(k=>typeof m[k]==='string'&&m[k])&&typeof m.sub==='string'&&Number.isFinite(m.lat)&&Number.isFinite(m.lng)&&(m.price===null||Number.isFinite(m.price))&&typeof m.agent==='string'&&typeof m.note==='string'&&/^\d{4}-\d\d-\d\d$/.test(m.at);
+const load=()=>{try{marks=JSON.parse(localStorage.getItem(STORE)||'[]').filter(good)}catch{marks=[]}};load();
+const keep=next=>{try{localStorage.setItem(STORE,JSON.stringify(next))}catch{return false}marks=next;count();navigator.storage?.persist?.().catch(()=>{});return true};
+const count=()=>$('saved').textContent=marks.length?`You have ${marks.length} for sale ${marks.length===1?'mark':'marks'}.`:'';count();
+const keyOf=b=>[b[1],words(b[2]).join(' '),words(b[3]).join(' ')].join('|');
+const phone=a=>/^[+\d][\d\s()-]{6,}$/.test(a.trim())?`<a href="tel:${a.replace(/[^+\d]/g,'')}">${esc(a)}</a>`:esc(a);
+const day=d=>new Date(+d.slice(0,4),d.slice(5,7)-1,+d.slice(8)).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+const sale=(m,cur)=>`<div class="sale"><b>For sale${m.price?`: asking ${cur}${m.price.toLocaleString()}`:''}</b>${m.agent?`<p>Agent: ${phone(m.agent)}</p>`:''}${m.note?`<p>${esc(m.note)}</p>`:''}<p class="st">Marked ${day(m.at)}</p><div class="acts"><button data-edit="${esc(m.id)}">Edit</button><button data-del="${esc(m.id)}">Remove</button></div></div>`;
+const shown=new Map();
+const card=({b,d,t},reg,far)=>{const k=keyOf(b),r=reg[b[1]],mine=marks.filter(m=>m.key===k);shown.set(k,b);
+ return `<article><h2>${esc(cap(b[2]))}<span>${d===null?'':far(d)}</span></h2><p class="st">${esc(cap(b[3]))}</p>${mine.map(m=>sale(m,r.cur)).join('')}<div class="acts"><a class="map" href="${esc(gmap(b,r.name))}" target="_blank" rel="noopener" aria-label="Open ${esc(cap(b[2]))} in Google Maps">Open in Google Maps</a><button data-add="${esc(k)}">${mine.length?'Add another for sale':'For sale'}</button></div>${t.length?'':'<p class="st">No matching past sales.</p>'}${t.slice(0,3).map(x=>row(x,r.cur)).join('')}${t.length>3?`<details><summary>${t.length-3} more</summary>${t.slice(3).map(x=>row(x,r.cur)).join('')}</details>`:''}</article>`};
+const far=d=>d<1000?Math.round(d)+' m':(d/1000).toFixed(1)+' km';
+async function drawMarked(){const n=++seq,p=pos;
+ try{await ready;const reg=Object.fromEntries(meta.regions.map(r=>[r.id,r])),ty=$('type').value,by=new Map();
+  for(const m of marks)if(reg[m.region]&&!by.has(m.key))by.set(m.key,m);
+  const want=[...new Set([...by.values()].map(m=>Math.floor(m.lat*100)+'_'+Math.floor(m.lng*100)))].filter(c=>meta.cells.includes(c));
+  const data=new Map((await Promise.all(want.map(cell))).flat().map(b=>[keyOf(b),b]));if(n!==seq)return;
+  const list=[...by].map(([k,m])=>{const b=data.get(k)||[-1,m.region,m.title,m.sub,[[m.lat,m.lng]],[]];
+   return {b,d:p?Math.min(...b[4].map(q=>dist(p.lat,p.lng,q[0],q[1]))):null,t:b[5].filter(t=>!ty||landed(t)===(ty==='l')),all:b[5].length}}).filter(x=>x.t.length||!x.all).sort((x,y)=>x.d-y.d);
+  shown.clear();$('blk').textContent=list.length?`${list.length} ${list.length===1?'place':'places'} for sale`:'Nothing marked yet';
+  $('where').textContent=list.length?'Places you marked':'Tap For sale on a place to add it here';
+  $('status').textContent=list.length?(p?'Nearest first, at any distance.':'Use your location to sort by distance.'):'';
+  $('list').innerHTML=list.map(x=>card(x,reg,far)).join('');drawn=p;
+ }catch{if(n===seq)$('status').textContent='Could not load these places. Check your connection and try again.'}
+}
 async function draw(){
+ if($('show').value)return drawMarked();
  if(!pos)return;const n=++seq,p=pos;
  try{await ready;const reg=Object.fromEntries(meta.regions.map(r=>[r.id,r])),inside=meta.regions.some(({box:b})=>p.lng>b[0]&&p.lng<b[2]&&p.lat>b[1]&&p.lat<b[3]);
   const rad=+$('rad').value,ty=$('type').value,k=Math.ceil(rad/1100),la=Math.floor(p.lat*100),lo=Math.floor(p.lng*100),want=[];
@@ -58,11 +97,11 @@ async function draw(){
   const all=new Map((await Promise.all(want)).flat().map(b=>[b[0],b]));if(n!==seq)return;
   const near=[...all.values()].map(b=>({b,d:Math.min(...b[4].map(q=>dist(p.lat,p.lng,q[0],q[1])))})).sort((x,y)=>x.d-y.d);
   const show=near.filter(x=>x.d<=rad).map(x=>({...x,t:x.b[5].filter(t=>!ty||landed(t)===(ty==='l'))})).filter(x=>x.t.length);
-  const top=p.id!==undefined?near.find(x=>x.b[0]===p.id):show[0],far=d=>d<1000?Math.round(d)+' m':(d/1000).toFixed(1)+' km';
+  const top=p.id!==undefined?near.find(x=>x.b[0]===p.id):show[0];shown.clear();
   $('blk').textContent=top?cap(top.b[2]):inside?'No sales near this spot':'Outside the map';
   $('where').textContent=top?cap(top.b[3])||reg[top.b[1]].name:inside?'Try a wider distance.':'Covered so far: '+meta.regions.map(r=>r.name).join(' and ')+'.';
   $('status').textContent=p.id!==undefined?'Showing the place you looked up.':`${top?`Nearest match, ${far(top.d)} away. `:''}GPS accurate to about ${Math.round(p.acc)} m.`;
-  $('list').innerHTML=show.slice(0,40).map(({b,d,t})=>`<article><h2>${esc(cap(b[2]))}<span>${far(d)}</span></h2><p class="st">${esc(cap(b[3]))}</p><a class="map" href="${esc(gmap(b,reg[b[1]].name))}" target="_blank" rel="noopener" aria-label="Open ${esc(cap(b[2]))} in Google Maps">Open in Google Maps</a>${t.slice(0,3).map(x=>row(x,reg[b[1]].cur)).join('')}${t.length>3?`<details><summary>${t.length-3} more</summary>${t.slice(3).map(x=>row(x,reg[b[1]].cur)).join('')}</details>`:''}</article>`).join('')||(inside?'<p>No matching sales within this distance.</p>':'');
+  $('list').innerHTML=show.slice(0,40).map(x=>card(x,reg,far)).join('')||(inside?'<p>No matching sales within this distance.</p>':'');
   drawn=p;
  }catch{if(n===seq)$('status').textContent='Could not load prices for this area. Check your connection; it will retry as you move.'}
 }
@@ -76,9 +115,30 @@ $('go').onclick=()=>{
   e=>{if(e.code===1){stop();$('status').textContent='Location is blocked. Allow it for this site in your browser settings, or look up a place below.'}else $('status').textContent='Still looking for a GPS signal…'},
   {enableHighAccuracy:true,maximumAge:5000,timeout:20000})};
 $('rad').onchange=$('type').onchange=draw;
+$('show').onchange=()=>{$('rad').disabled=!!$('show').value;if(!$('show').value&&!pos){seq++;$('blk').textContent='What did it sell for?';$('where').textContent='Condo and landed sales around you';$('status').textContent='Use your location or look up a place.';$('list').replaceChildren()}else draw()};
+const money=v=>{v=v.trim().toLowerCase().replace(/^(rm|s?\$|sgd|myr)/,'').replace(/[,\s]/g,'');if(!v)return null;const m=/^(\d+(?:\.\d+)?)(k|m|mil|million)?$/.exec(v);const x=m?Math.round(m[1]*(m[2]?m[2]==='k'?1e3:1e6:1)):0;return x>=1000&&x<1e10?x:NaN};
+let edit=null;
+const open=(title,e)=>{edit=e;$('dt').textContent=cap(title);$('fp').value=e.price??'';$('fa').value=e.agent;$('fn').value=e.note;$('err').textContent='';$('dlg').showModal()};
+$('no').onclick=()=>$('dlg').close();
+$('list').onclick=ev=>{const d=ev.target.closest('button')?.dataset;if(!d)return;
+ if(d.add){const b=shown.get(d.add),q=b[4][b[4].length>>1],t=new Date(),z=x=>String(x).padStart(2,'0');
+  open(b[2],{id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),key:d.add,region:b[1],title:b[2],sub:b[3],lat:q[0],lng:q[1],price:null,agent:'',note:'',at:`${t.getFullYear()}-${z(t.getMonth()+1)}-${z(t.getDate())}`})}
+ else if(d.edit){const m=marks.find(m=>m.id===d.edit);if(m)open(m.title,{...m})}
+ else if(d.del){const el=ev.target;if(el.textContent==='Remove'){el.textContent='Tap again to remove';return}
+  if(keep(marks.filter(m=>m.id!==d.del)))draw();else $('status').textContent='Could not save. Your browser is blocking storage for this site.'}};
+$('form').onsubmit=ev=>{ev.preventDefault();const price=money($('fp').value);if(Number.isNaN(price)){$('err').textContent='Enter a price such as 850000, 850k or 1.2m, or leave it empty.';return}
+ const m={...edit,price,agent:$('fa').value.trim(),note:$('fn').value.trim()},i=marks.findIndex(x=>x.id===m.id);
+ if(!keep(i<0?[...marks,m]:marks.map(x=>x.id===m.id?m:x))){$('err').textContent='Could not save. Your browser may be in private mode or blocking storage.';return}
+ $('dlg').close();draw()};
+$('bak').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(marks,null,1)],{type:'application/json'}));a.download='estate-prices-marks.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)};
+$('res').onclick=()=>$('file').click();
+$('file').onchange=async()=>{const f=$('file').files[0];if(!f)return;let msg;try{const got=JSON.parse(await f.text()).filter(good),ids=new Set(got.map(m=>m.id));
+  msg=!got.length?'No marks found in that file.':keep([...marks.filter(m=>!ids.has(m.id)),...got])?`Restored ${got.length} ${got.length===1?'mark':'marks'}.`:'Could not save the restored marks.'}catch{msg='That file is not a backup from this app.'}
+ $('file').value='';if(pos||$('show').value)draw();$('saved').textContent=msg};
+addEventListener('storage',e=>{if(e.key===STORE){load();count();if(pos||$('show').value)draw()}});
 $('q').oninput=async()=>{const raw=$('q').value;if(raw.trim().length<2)return $('hits').replaceChildren();
  try{index??=(await json('index.json')).map(b=>[b,words(b[2]+' '+b[3])])}catch{$('hits').textContent='Could not load the list of places.';return}
  const now=words($('q').value),f=index.map(([b,w])=>[b,now.every(x=>w.some(y=>y.startsWith(x)))||now.join('').length>3&&w.join('').includes(now.join(''))?(words(b[2]).join(' ').startsWith(now.join(' '))?2:1):0]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).slice(0,8);
- $('hits').replaceChildren(...f.map(([b])=>{const e=document.createElement('button');e.textContent=[b[2],b[3]].filter(Boolean).map(cap).join(', ');e.onclick=()=>{stop();pos={lat:b[4],lng:b[5],id:b[0]};$('hits').replaceChildren();draw();scrollTo(0,0)};return e}));
+ $('hits').replaceChildren(...f.map(([b])=>{const e=document.createElement('button');e.textContent=[b[2],b[3]].filter(Boolean).map(cap).join(', ');e.onclick=()=>{stop();$('show').value='';$('rad').disabled=false;pos={lat:b[4],lng:b[5],id:b[0]};$('hits').replaceChildren();draw();scrollTo(0,0)};return e}));
  if(!f.length)$('hits').textContent='No match among places with recent sales on the map.'};
 }</script></body></html>
