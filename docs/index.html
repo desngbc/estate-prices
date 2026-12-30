@@ -21,6 +21,7 @@ article{border-top:1px solid var(--line);padding:16px 0}
 h2{font-size:24px;line-height:1.15;margin:0;display:flex;justify-content:space-between;gap:12px}h2 span{font-size:15px;font-weight:500;color:var(--dim);white-space:nowrap}
 .st{color:var(--dim);margin:0 0 6px}
 .t{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:8px 0}.t b{font-size:20px;color:var(--accent)}.t span{font-size:14px;color:var(--dim)}.t>:nth-child(even){text-align:right}
+.map{display:inline-flex;align-items:center;min-height:44px;color:var(--accent);font-weight:600}
 summary{min-height:44px;padding:10px 0;font-weight:600;cursor:pointer}
 footer a{color:inherit}footer{padding:8px 16px 32px;font-size:14px;color:var(--dim)}
 </style></head><body>
@@ -47,6 +48,8 @@ const landed=t=>/errace|etached|Cluster|Town House/.test(t[1]);
 const sqft=m=>Math.round(m*10.7639).toLocaleString();
 const row=(t,cur)=>{const l=landed(t),size=l?[t[3]&&sqft(t[3])+' sq ft land',t[4]&&sqft(t[4])+' built'].filter(Boolean).join(', '):t[3]?sqft(t[3])+' sq ft':'';
  return `<div class="t"><b>${cur}${t[5].toLocaleString()}</b><span>${mon(t[0])}</span><span>${esc([t[1].replace(/^\d.*Storey /,m=>m.replace(' - ','–')),t[2]&&(t[2].includes('-')?'floors ':'level ')+t[2],size,t[6].split(' ').slice(0,2).join(' ')].filter(Boolean).join(', '))}</span><span>${t[3]?cur+Math.round(t[5]/(t[3]*10.7639)).toLocaleString()+' psf'+(l?' land':''):''}</span></div>`};
+const FULL={TMN:'Taman',JLN:'Jalan',BKT:'Bukit',KG:'Kampung',LRG:'Lorong',SG:'Sungai',PSRN:'Persiaran',BDR:'Bandar'};
+const gmap=(b,city)=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent([b[2],b[3],city].filter(Boolean).map(x=>x.replace(/\b(TMN|JLN|BKT|KG|LRG|SG|PSRN|BDR)\b\.?/g,(m,w)=>FULL[w])).join(', '));
 async function draw(){
  if(!pos)return;const n=++seq,p=pos;
  try{await ready;const reg=Object.fromEntries(meta.regions.map(r=>[r.id,r])),inside=meta.regions.some(({box:b})=>p.lng>b[0]&&p.lng<b[2]&&p.lat>b[1]&&p.lat<b[3]);
@@ -59,7 +62,7 @@ async function draw(){
   $('blk').textContent=top?cap(top.b[2]):inside?'No sales near this spot':'Outside the map';
   $('where').textContent=top?cap(top.b[3])||reg[top.b[1]].name:inside?'Try a wider distance.':'Covered so far: '+meta.regions.map(r=>r.name).join(' and ')+'.';
   $('status').textContent=p.id!==undefined?'Showing the place you looked up.':`${top?`Nearest match, ${far(top.d)} away. `:''}GPS accurate to about ${Math.round(p.acc)} m.`;
-  $('list').innerHTML=show.slice(0,40).map(({b,d,t})=>`<article><h2>${esc(cap(b[2]))}<span>${far(d)}</span></h2><p class="st">${esc(cap(b[3]))}</p>${t.slice(0,3).map(x=>row(x,reg[b[1]].cur)).join('')}${t.length>3?`<details><summary>${t.length-3} more</summary>${t.slice(3).map(x=>row(x,reg[b[1]].cur)).join('')}</details>`:''}</article>`).join('')||(inside?'<p>No matching sales within this distance.</p>':'');
+  $('list').innerHTML=show.slice(0,40).map(({b,d,t})=>`<article><h2>${esc(cap(b[2]))}<span>${far(d)}</span></h2><p class="st">${esc(cap(b[3]))}</p><a class="map" href="${esc(gmap(b,reg[b[1]].name))}" target="_blank" rel="noopener" aria-label="Open ${esc(cap(b[2]))} in Google Maps">Open in Google Maps</a>${t.slice(0,3).map(x=>row(x,reg[b[1]].cur)).join('')}${t.length>3?`<details><summary>${t.length-3} more</summary>${t.slice(3).map(x=>row(x,reg[b[1]].cur)).join('')}</details>`:''}</article>`).join('')||(inside?'<p>No matching sales within this distance.</p>':'');
   drawn=p;
  }catch{if(n===seq)$('status').textContent='Could not load prices for this area. Check your connection; it will retry as you move.'}
 }
