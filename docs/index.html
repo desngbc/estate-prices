@@ -1,6 +1,5 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Estate prices</title>
-<meta name="claude:search" content="Phone app showing recent HDB resale prices for blocks nearby in Singapore. Look up a block or street, then filter by distance and flat type to see sale prices, psf, floor range and month. Red header with a large block number.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#d92b1f">
 <style>
@@ -10,7 +9,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,san
 header{background:var(--red);color:#fff;padding:18px 16px 20px}
 header>*,main,footer{max-width:680px;margin-inline:auto}
 h1{font-size:18px;margin:0}
-#blk{font-size:clamp(72px,26vw,132px);font-weight:800;line-height:.95;letter-spacing:-.04em;margin-top:8px;overflow-wrap:anywhere}
+#blk{font-size:clamp(34px,10.5vw,56px);font-weight:800;line-height:1.02;letter-spacing:-.02em;margin-top:14px;overflow-wrap:anywhere;text-wrap:balance}
 #where{font-size:20px;font-weight:600;margin:6px 0 0}#status{margin:4px 0 14px}
 button,input,select{font:inherit;min-height:44px;border-radius:8px;border:1px solid var(--line);padding:8px 12px;background:var(--bg);color:var(--ink)}
 header button{background:#fff;color:#a3190f;border:0;font-weight:700;width:100%}
@@ -23,59 +22,60 @@ h2{font-size:24px;line-height:1.15;margin:0;display:flex;justify-content:space-b
 .st{color:var(--dim);margin:0 0 6px}
 .t{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:8px 0}.t b{font-size:20px;color:var(--accent)}.t span{font-size:14px;color:var(--dim)}.t>:nth-child(even){text-align:right}
 summary{min-height:44px;padding:10px 0;font-weight:600;cursor:pointer}
-footer{padding:8px 16px 32px;font-size:14px;color:var(--dim)}
+footer a{color:inherit}footer{padding:8px 16px 32px;font-size:14px;color:var(--dim)}
 </style></head><body>
-<header><h1>Estate prices</h1><div id="blk" aria-live="polite">HDB</div><p id="where">Resale prices for the blocks around you</p><p id="status">Your location stays on this phone.</p><button id="go">Use my location</button></header>
+<header><h1>Estate prices</h1><div id="blk" aria-live="polite">What did it sell for?</div><p id="where">Condo and landed sales around you</p><p id="status">Your location stays on this phone.</p><button id="go">Use my location</button></header>
 <main><div class="f">
-<label class="w">Or look up a block or street<input id="q" type="search" placeholder="e.g. 406 Ang Mo Kio Ave 10" autocomplete="off"></label>
-<label>Within<select id="rad"><option value="100">100 m</option><option value="200" selected>200 m</option><option value="400">400 m</option><option value="800">800 m</option></select></label>
-<label>Flat type<select id="type"><option value="">All types</option><option>1 ROOM</option><option>2 ROOM</option><option>3 ROOM</option><option>4 ROOM</option><option>5 ROOM</option><option>EXECUTIVE</option><option>MULTI-GENERATION</option></select></label>
+<label class="w">Or look up a condo, estate or road<input id="q" type="search" placeholder="e.g. Vista Kiara or Jalan Maarof" autocomplete="off"></label>
+<label>Within<select id="rad"><option value="200">200 m</option><option value="400" selected>400 m</option><option value="800">800 m</option><option value="1500">1.5 km</option></select></label>
+<label>Homes<select id="type"><option value="">Condos and landed</option><option value="c">Condos only</option><option value="l">Landed only</option></select></label>
 </div><div id="hits"></div><div id="list"></div></main>
-<footer><p id="cover"></p><p>HDB resale only. Private homes are not included. Prices are registered resale prices, not asking prices. Block positions are approximate, and so is your phone's GPS between tall blocks.</p><p>Contains information from HDB datasets (resale flat prices, property information, existing buildings) accessed from data.gov.sg under the Open Data Licence.</p></footer>
+<footer><p id="cover"></p><p>These are recorded sale prices, not asking prices. The newest months are incomplete, because sales appear only after they are registered. Some developments could not be placed on the map with confidence and are left out, so a missing name does not mean nothing sold. Positions are approximate.</p><p>Kuala Lumpur sales: Open Sales Data, National Property Information Centre (NAPIC), JPPH, Ministry of Finance Malaysia. Singapore sales, where shown: Urban Redevelopment Authority. Map positions: <a href="https://overturemaps.org">Overture Maps Foundation</a>, © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL), and <a href="https://github.com/likrentai/klpriceskyline">klpriceskyline</a>. Not affiliated with or endorsed by any of them.</p></footer>
 <script>{
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt()};`);
-const cap=s=>s.toLowerCase().replace(/(^|[\s-])\w/g,c=>c.toUpperCase());
+const cap=s=>s.toLowerCase().replace(/(^|[\s(@.\/-])\w/g,c=>c.toUpperCase()).replace(/\b(Kl|Klcc|Ttdi|Oug|Ii|Iii|Iv)\b/g,c=>c.toUpperCase());
 const mon=m=>new Date(+m.slice(0,4),m.slice(5)-1).toLocaleDateString('en-SG',{month:'short',year:'numeric'});
 const json=async f=>{const r=await fetch('data/'+f);if(!r.ok)throw Error(f);return r.json()};
-const ABBR={"AVE":"AVENUE","ST":"STREET","RD":"ROAD","DR":"DRIVE","CRES":"CRESCENT","CL":"CLOSE","PL":"PLACE","TER":"TERRACE","CTRL":"CENTRAL","NTH":"NORTH","STH":"SOUTH","BT":"BUKIT","JLN":"JALAN","LOR":"LORONG","KG":"KAMPONG","TG":"TANJONG","UPP":"UPPER","GDNS":"GARDENS","HTS":"HEIGHTS","PK":"PARK","C'WEALTH":"COMMONWEALTH","CTR":"CENTRE","MKT":"MARKET"};
-const long=s=>s.replace(/^ST\. /,'SAINT ').split(' ').map(w=>ABBR[w]||w).join(' ');
+const ABBR={"TMN":"TAMAN","BKT":"BUKIT","BT":"BUKIT","JLN":"JALAN","LRG":"LORONG","LOR":"LORONG","KG":"KAMPUNG","KAMPONG":"KAMPUNG","SG":"SUNGAI","BDR":"BANDAR","PSRN":"PERSIARAN","LEB":"LEBUH","LEBOH":"LEBUH","ST":"STREET","AVE":"AVENUE","RD":"ROAD","DR":"DRIVE","MOHD":"MOHAMED","DATO":"DATUK","SERI":"SRI"};
+const words=s=>s.toUpperCase().replace(/['’.]/g,'').replace(/[^A-Z0-9 ]/g,' ').split(' ').filter(Boolean).map(w=>ABBR[w]||w);
 const cells=new Map();let meta,index,pos,drawn,watch=null,seq=0;
-const ready=json('meta.json').then(m=>{meta=m;$('cover').textContent=`${m.sales.toLocaleString()} resales registered ${mon(m.first)} to ${mon(m.latest)}.`});
+const ready=json('meta.json').then(m=>{meta=m;$('cover').textContent=m.regions.map(r=>`${r.name}: ${r.sales.toLocaleString()} sales, ${mon(r.first)} to ${mon(r.latest)}.`).join(' ')});
 ready.catch(()=>$('status').textContent='Could not load the price data. Check your connection and reload.');
 const dist=(a,b,c,d)=>{const r=Math.PI/180,x=(d-b)*r*Math.cos((a+c)/2*r),y=(c-a)*r;return Math.hypot(x,y)*6371000};
 const cell=k=>{if(!cells.has(k)){const p=json(k+'.json');p.catch(()=>cells.delete(k));cells.set(k,p)}return cells.get(k)};
-const row=t=>`<div class="t"><b>$${t[4].toLocaleString()}</b><span>${mon(t[0])}</span><span>${esc(cap(t[1]))}, floors ${esc(t[2].toLowerCase())}, ${t[3]} sqm</span><span>$${Math.round(t[4]/(t[3]*10.7639)).toLocaleString()} psf</span></div>`;
+const landed=t=>/errace|etached|Cluster|Town House/.test(t[1]);
+const sqft=m=>Math.round(m*10.7639).toLocaleString();
+const row=(t,cur)=>{const l=landed(t),size=l?[t[3]&&sqft(t[3])+' sq ft land',t[4]&&sqft(t[4])+' built'].filter(Boolean).join(', '):t[3]?sqft(t[3])+' sq ft':'';
+ return `<div class="t"><b>${cur}${t[5].toLocaleString()}</b><span>${mon(t[0])}</span><span>${esc([t[1].replace(/^\d.*Storey /,m=>m.replace(' - ','–')),t[2]&&(t[2].includes('-')?'floors ':'level ')+t[2],size,t[6].split(' ').slice(0,2).join(' ')].filter(Boolean).join(', '))}</span><span>${t[3]?cur+Math.round(t[5]/(t[3]*10.7639)).toLocaleString()+' psf'+(l?' land':''):''}</span></div>`};
 async function draw(){
  if(!pos)return;const n=++seq,p=pos;
- try{await ready;const la=Math.floor(p.lat*100),lo=Math.floor(p.lng*100),want=[];
-  for(let i=-1;i<2;i++)for(let j=-1;j<2;j++){const k=`${la+i}_${lo+j}`;if(meta.cells.includes(k))want.push(cell(k))}
-  const all=(await Promise.all(want)).flat();if(n!==seq)return;
-  const rad=+$('rad').value,ty=$('type').value;
-  const near=all.map(b=>({b,d:dist(p.lat,p.lng,b[2],b[3])})).sort((x,y)=>x.d-y.d);
-  const show=near.filter(x=>x.d<=rad).map(x=>({...x,t:x.b[4].filter(t=>!ty||t[1]===ty)})).filter(x=>x.t.length);
-  const top=p.name?near.find(x=>x.b[0]===p.name[0]&&x.b[1]===p.name[1]):show[0];
-  $('blk').textContent=top?top.b[0]:'–';$('where').textContent=top?cap(top.b[1]):'No resales near this spot';
-  $('status').textContent=p.name?'Showing the block you looked up.':`${top?`Nearest match, ${Math.round(top.d)} m away. `:''}GPS accurate to about ${Math.round(p.acc)} m.`;
-  $('list').innerHTML=show.slice(0,40).map(({b,d,t})=>`<article><h2>Blk ${esc(b[0])}<span>${Math.round(d)} m</span></h2><p class="st">${esc(cap(b[1]))}</p>${t.slice(0,3).map(row).join('')}${t.length>3?`<details><summary>${t.length-3} more</summary>${t.slice(3).map(row).join('')}</details>`:''}</article>`).join('')||'<p>Nothing sold here in this period. Try a wider distance or all flat types.</p>';
+ try{await ready;const reg=Object.fromEntries(meta.regions.map(r=>[r.id,r])),inside=meta.regions.some(({box:b})=>p.lng>b[0]&&p.lng<b[2]&&p.lat>b[1]&&p.lat<b[3]);
+  const rad=+$('rad').value,ty=$('type').value,k=Math.ceil(rad/1100),la=Math.floor(p.lat*100),lo=Math.floor(p.lng*100),want=[];
+  for(let i=-k;i<=k;i++)for(let j=-k;j<=k;j++){const c=`${la+i}_${lo+j}`;if(meta.cells.includes(c))want.push(cell(c))}
+  const all=new Map((await Promise.all(want)).flat().map(b=>[b[0],b]));if(n!==seq)return;
+  const near=[...all.values()].map(b=>({b,d:Math.min(...b[4].map(q=>dist(p.lat,p.lng,q[0],q[1])))})).sort((x,y)=>x.d-y.d);
+  const show=near.filter(x=>x.d<=rad).map(x=>({...x,t:x.b[5].filter(t=>!ty||landed(t)===(ty==='l'))})).filter(x=>x.t.length);
+  const top=p.id!==undefined?near.find(x=>x.b[0]===p.id):show[0],far=d=>d<1000?Math.round(d)+' m':(d/1000).toFixed(1)+' km';
+  $('blk').textContent=top?cap(top.b[2]):inside?'No sales near this spot':'Outside the map';
+  $('where').textContent=top?cap(top.b[3])||reg[top.b[1]].name:inside?'Try a wider distance.':'Covered so far: '+meta.regions.map(r=>r.name).join(' and ')+'.';
+  $('status').textContent=p.id!==undefined?'Showing the place you looked up.':`${top?`Nearest match, ${far(top.d)} away. `:''}GPS accurate to about ${Math.round(p.acc)} m.`;
+  $('list').innerHTML=show.slice(0,40).map(({b,d,t})=>`<article><h2>${esc(cap(b[2]))}<span>${far(d)}</span></h2><p class="st">${esc(cap(b[3]))}</p>${t.slice(0,3).map(x=>row(x,reg[b[1]].cur)).join('')}${t.length>3?`<details><summary>${t.length-3} more</summary>${t.slice(3).map(x=>row(x,reg[b[1]].cur)).join('')}</details>`:''}</article>`).join('')||(inside?'<p>No matching sales within this distance.</p>':'');
   drawn=p;
  }catch{if(n===seq)$('status').textContent='Could not load prices for this area. Check your connection; it will retry as you move.'}
 }
 function stop(){if(watch!==null)navigator.geolocation.clearWatch(watch);watch=null;$('go').textContent='Use my location'}
 $('go').onclick=()=>{
  if(watch!==null){stop();$('status').textContent='Location paused.';return}
- if(!navigator.geolocation||!isSecureContext){$('status').textContent='Location needs a secure (https) address. You can still look up a block below.';return}
+ if(!navigator.geolocation||!isSecureContext){$('status').textContent='Location needs a secure (https) address. You can still look up a place below.';return}
  $('status').textContent='Finding you…';$('go').textContent='Pause location';pos=drawn=null;$('q').value='';$('hits').replaceChildren();
  watch=navigator.geolocation.watchPosition(({coords:c})=>{pos={lat:c.latitude,lng:c.longitude,acc:c.accuracy};
   if(!drawn||dist(drawn.lat,drawn.lng,pos.lat,pos.lng)>12)draw()},
-  e=>{if(e.code===1){stop();$('status').textContent='Location is blocked. Allow it for this site in your browser settings, or look up a block below.'}else $('status').textContent='Still looking for a GPS signal…'},
+  e=>{if(e.code===1){stop();$('status').textContent='Location is blocked. Allow it for this site in your browser settings, or look up a place below.'}else $('status').textContent='Still looking for a GPS signal…'},
   {enableHighAccuracy:true,maximumAge:5000,timeout:20000})};
-if(self!==top){$('go').hidden=true;$('status').textContent='Look up a block or street below to see its prices.'}
 $('rad').onchange=$('type').onchange=draw;
-$('q').oninput=async()=>{const w=$('q').value.trim().toUpperCase().split(/\s+/).filter(Boolean);
- if(!w.length||w.join('').length<2)return $('hits').replaceChildren();
- try{index??=await json('index.json')}catch{$('hits').textContent='Could not load the block list.';return}
- const now=$('q').value.trim().toUpperCase().split(/\s+/);
- const f=index.filter(b=>{const s=b[0]+' '+b[1]+' '+long(b[1]);return now.every(x=>/^\d/.test(x)?s.split(' ').some(y=>y.startsWith(x)):s.includes(x))}).sort((a,b)=>(b[0]===now[0])-(a[0]===now[0])).slice(0,8);
- $('hits').replaceChildren(...f.map(b=>{const e=document.createElement('button');e.textContent=`Blk ${b[0]}, ${cap(b[1])}`;e.onclick=()=>{stop();pos={lat:b[2],lng:b[3],name:b};$('hits').replaceChildren();draw();scrollTo(0,0)};return e}));
- if(!f.length)$('hits').textContent='No match among blocks with recent resales.'};
+$('q').oninput=async()=>{const raw=$('q').value;if(raw.trim().length<2)return $('hits').replaceChildren();
+ try{index??=(await json('index.json')).map(b=>[b,words(b[2]+' '+b[3])])}catch{$('hits').textContent='Could not load the list of places.';return}
+ const now=words($('q').value),f=index.map(([b,w])=>[b,now.every(x=>w.some(y=>y.startsWith(x)))||now.join('').length>3&&w.join('').includes(now.join(''))?(words(b[2]).join(' ').startsWith(now.join(' '))?2:1):0]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).slice(0,8);
+ $('hits').replaceChildren(...f.map(([b])=>{const e=document.createElement('button');e.textContent=[b[2],b[3]].filter(Boolean).map(cap).join(', ');e.onclick=()=>{stop();pos={lat:b[4],lng:b[5],id:b[0]};$('hits').replaceChildren();draw();scrollTo(0,0)};return e}));
+ if(!f.length)$('hits').textContent='No match among places with recent sales on the map.'};
 }</script></body></html>
