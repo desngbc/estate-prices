@@ -140,5 +140,5 @@ $('q').oninput=async()=>{const raw=$('q').value;if(raw.trim().length<2)return $(
  try{index??=(await json('index.json')).map(b=>[b,words(b[2]+' '+b[3])])}catch{$('hits').textContent='Could not load the list of places.';return}
  const now=words($('q').value),f=index.map(([b,w])=>[b,now.every(x=>w.some(y=>y.startsWith(x)))||now.join('').length>3&&w.join('').includes(now.join(''))?(words(b[2]).join(' ').startsWith(now.join(' '))?2:1):0]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).slice(0,8);
  $('hits').replaceChildren(...f.map(([b])=>{const e=document.createElement('button');e.textContent=[b[2],b[3]].filter(Boolean).map(cap).join(', ');e.onclick=()=>{stop();$('show').value='';$('rad').disabled=false;pos={lat:b[4],lng:b[5],id:b[0]};$('hits').replaceChildren();draw();scrollTo(0,0)};return e}));
- if(!f.length)$('hits').textContent='No match among places with recent sales on the map.'};
+ if(!f.length)$('hits').textContent='No match among places with recent sales on the map.'+(meta?` The app covers ${meta.regions.map(r=>r.name).join(' and ')} only${meta.regions.some(r=>r.id==='sg')?'':', and Singapore is not loaded yet'}.`:'')};
 }</script></body></html>
